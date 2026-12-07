@@ -1,14 +1,20 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import pool from "./pool.js";
+import { createPool } from "./pool.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const MIGRATIONS_DIR = path.join(__dirname, "migrations");
 
+const migrationPool = createPool(
+  process.env.DATABASE_URL_UNPOOLED ||
+    process.env.POSTGRES_URL_NON_POOLING ||
+    process.env.DATABASE_URL,
+);
+
 async function ensureMigrationsTable(): Promise<void> {
-  await pool.query(`
+  await migrationPool.query(`
     CREATE TABLE IF NOT EXISTS _migrations (
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL UNIQUE,
@@ -18,7 +24,7 @@ async function ensureMigrationsTable(): Promise<void> {
 }
 
 async function getAppliedMigrations(): Promise<Set<string>> {
-  const result = await pool.query<{ name: string }>(
+  const result = await migrationPool.query<{ name: string }>(
     `SELECT name FROM _migrations ORDER BY id ASC`,
   );
   return new Set(result.rows.map((row) => row.name));
@@ -42,7 +48,7 @@ export async function runMigrations(): Promise<void> {
     const filePath = path.join(MIGRATIONS_DIR, file);
     const sql = await fs.readFile(filePath, "utf8");
 
-    const client = await pool.connect();
+    const client = await migrationPool.connect();
     try {
       await client.query("BEGIN");
       await client.query(sql);
@@ -68,5 +74,5 @@ runMigrations()
     process.exitCode = 1;
   })
   .finally(async () => {
-    await pool.end();
+    await migrationPool.end();
   });

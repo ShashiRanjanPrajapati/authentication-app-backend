@@ -1,0 +1,12 @@
+node_modules
+.env
+.env.*
+.git
+.gitignore
+.agents
+.claude
+.windsurf
+*.log
+tsx_err.txt
+tsx_out.txt
+dist
